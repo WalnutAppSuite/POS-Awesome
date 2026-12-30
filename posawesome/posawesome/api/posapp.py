@@ -11,7 +11,7 @@ from erpnext.accounts.doctype.sales_invoice.sales_invoice import get_bank_cash_a
 from erpnext.stock.get_item_details import get_item_details
 from erpnext.accounts.doctype.pos_profile.pos_profile import get_item_groups
 from frappe.utils.background_jobs import enqueue
-from erpnext.accounts.party import get_party_bank_account
+from erpnext.accounts.doctype.bank_account.bank_account import get_party_bank_account
 from erpnext.stock.doctype.batch.batch import (
     get_batch_no,
     get_batch_qty,
@@ -444,12 +444,12 @@ def get_items(
 
 
 def get_item_group_condition(pos_profile):
-    cond = " and 1=1"
     item_groups = get_item_groups(pos_profile)
-    if item_groups:
-        cond = " and item_group in (%s)" % (", ".join(["%s"] * len(item_groups)))
+    if not item_groups:
+        return " and 1=1"
 
-    return cond % tuple(item_groups)
+    # ERPNext v16 get_item_groups returns unescaped names
+    return " and item_group in (%s)" % ", ".join(frappe.db.escape(d) for d in item_groups)
 
 
 def get_root_of(doctype):
@@ -1730,9 +1730,7 @@ def make_payment_request(**args):
         pr = frappe.get_doc("Payment Request", existing_payment_request)
     else:
         if args.order_type != "Shopping Cart":
-            existing_payment_request_amount = get_existing_payment_request_amount(
-                args.dt, args.dn
-            )
+            existing_payment_request_amount = get_existing_payment_request_amount(ref_doc)
 
             if existing_payment_request_amount:
                 grand_total -= existing_payment_request_amount
@@ -1753,6 +1751,7 @@ def make_payment_request(**args):
                 "message": gateway_account.get("message") or get_dummy_message(ref_doc),
                 "reference_doctype": args.dt,
                 "reference_name": args.dn,
+                "company": ref_doc.company,
                 "party_type": args.get("party_type") or "Customer",
                 "party": args.get("party") or ref_doc.get("customer"),
                 "bank_account": bank_account,

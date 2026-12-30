@@ -3,7 +3,11 @@ frappe.pages['posapp'].on_page_load = function (wrapper) {
 	var page = frappe.ui.make_app_page({
 		parent: wrapper,
 		title: 'POS Awesome',
-		single_column: true
+		single_column: true,
+		// v16 desk adds a sidebar around pages; the POS is full screen
+		hide_sidebar: true,
+		hide_dock: true,
+		hide_mobile_nav: true
 	});
 
 	this.page.$PosApp = new frappe.PosApp.posapp(this.page);
